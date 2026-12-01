@@ -123,7 +123,8 @@ packages, so a template cannot change its kernel at all.
    Linux never mounts this partition.
 2. The root, ext4, with the GPT partition name `isx-root`, which the kernel's
    command line names (`root=PARTLABEL=isx-root`): the kernel finds it with no
-   initrd and no udev. `/etc/fstab` remounts it read-write and has no
+   initrd and no udev. `/etc/fstab` remounts it read-write with `noatime`, so
+   reading a file in a branch writes nothing back to its disk, and has no
    `/boot/efi` line.
 
 **Root.** `dnf --installroot` with the container image's packages plus the
