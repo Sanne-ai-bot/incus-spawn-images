@@ -73,6 +73,14 @@ failures on `/dev/net/tun` and `/dev/fuse` during rpm `%triggerin` scriptlets
 (host-injected device nodes can't have their permissions changed inside the
 user namespace).
 
+**Ordinary users can ping.** Fedora's `ping` relies on unprivileged ICMP
+sockets, which `50-default.conf` opens for every group, but in an unprivileged
+container the kernel refuses a range with unmapped group IDs and that line is
+ignored, leaving `ping` to root. `/etc/sysctl.d/60-isx-ping.conf` sets
+`net.ipv4.ping_group_range = 0 65535`, inside the container's ID map, and without
+a `-` prefix, so a map too small for it fails `systemd-sysctl` visibly. See
+[Sanne/incus-spawn#2845](https://github.com/Sanne/incus-spawn/issues/2845).
+
 **Trimmed systemd units.** ~20 services/timers/sockets that are useless or
 harmful in a container are masked — `systemd-homed` (+ firstboot), the
 `systemd-pcrlock-*` and `systemd-tpm2-clear` TPM units, time sync
