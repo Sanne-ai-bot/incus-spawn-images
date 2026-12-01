@@ -66,6 +66,22 @@ SELINUX=disabled
 SELINUXTYPE=targeted
 SELINUXEOF
 
+# Let ordinary users ping. Fedora's ping has no cap_net_raw and relies on
+# unprivileged ICMP sockets, which 50-default.conf opens with
+# `-net.ipv4.ping_group_range = 0 2147483647`. In an unprivileged container the
+# kernel accepts only a range whose first and last GIDs are mapped, and isx maps
+# 165536 IDs, so that write fails silently and the kernel's default `1 0` (read
+# as `65534 65534` in a container) stays, which admits no group. `0 65535`
+# covers every user and group Fedora creates and leaves a margin below the map.
+# No `-` prefix: if the map ever shrinks below it, systemd-sysctl fails and the
+# instance shows degraded rather than ping breaking silently. A VM accepts it too.
+# See Sanne/incus-spawn#2845.
+mkdir -p /etc/sysctl.d
+cat > /etc/sysctl.d/60-isx-ping.conf << 'PINGEOF'
+# incus-spawn: let ordinary users open ICMP echo sockets (Sanne/incus-spawn#2845).
+net.ipv4.ping_group_range = 0 65535
+PINGEOF
+
 # Mask static device node permissions — in unprivileged containers, /dev/net/tun
 # and /dev/fuse are injected by Incus (host-managed) and can't be fchmod'd from
 # inside the user namespace.
