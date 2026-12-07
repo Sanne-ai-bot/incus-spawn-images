@@ -16,13 +16,12 @@ sed -n "/<< 'WDEOF'$/,/^WDEOF$/{//!p}" "$ROOT/fedora/configure-base.sh" \
     > "$WORK/watchdog"
 grep -q "$WORK/10-eth0.network" "$WORK/watchdog" || { echo "could not extract the watchdog" >&2; exit 1; }
 
-# The watchdog runs with nothing on PATH but the stubs and these: tools the container
-# image ships. It has no awk (minimal install, no weak deps), and a watchdog that used
-# it read an empty address and restarted networkd on every run.
+# The watchdog runs with nothing on PATH but the stubs and tr: it parses the network
+# file in pure bash without spawning grep/head/cut, and the container image has no awk
+# (minimal install, no weak deps). tr is there only for the line logged on a mismatch;
+# the happy path never runs it.
 mkdir "$WORK/bin"
-for tool in grep head cut tr; do
-    ln -s "$(command -v "$tool")" "$WORK/bin/$tool"
-done
+ln -s "$(command -v tr)" "$WORK/bin/tr"
 
 # `ip -4 [-o|-br] addr show [scope global] [to <address>] [[dev] <link>]` prints
 # $WORK/ip-addrs ("<link> <address/prefix>" per line) in iproute2's one-line or brief
@@ -108,6 +107,17 @@ fi
 check "no address at all" 1 ""
 check "address only a prefix of another" 1 "enp5s0 10.100.229.20/24"
 check "no static address configured" 0 "" $'[Network]\nDHCP=yes'
+check "multiple addresses: first Address= wins" 0 "eth0 10.100.229.2/24" $'[Network]\nAddress=10.100.229.2/24\nAddress=10.100.229.9/24\nGateway=10.100.229.1'
+rm -f "$WORK/10-eth0.network" "$WORK/log"
+: > "$WORK/restarts"
+PATH="$WORK/bin" /bin/bash "$WORK/watchdog" 2> "$WORK/stderr" || true
+if [ "$(wc -l < "$WORK/restarts")" = 0 ] && [ ! -s "$WORK/stderr" ]; then
+    echo "ok   missing network file"
+else
+    echo "FAIL missing network file"
+    [ -s "$WORK/stderr" ] && sed 's/^/     stderr: /' "$WORK/stderr"
+    failures=$((failures + 1))
+fi
 rm "$WORK/gateway-up"
 check "address held, gateway unreachable" 1 "enp5s0 10.100.229.2/24"
 

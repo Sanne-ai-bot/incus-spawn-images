@@ -102,9 +102,26 @@ mkdir -p /etc/systemd/system
 cat > /usr/local/bin/isx-network-watchdog << 'WDEOF'
 #!/bin/bash
 NETWORK_FILE=/etc/systemd/network/10-eth0.network
+[ -r "$NETWORK_FILE" ] || exit 0
 
-EXPECTED_IP=$(grep '^Address=' "$NETWORK_FILE" 2>/dev/null | head -1 | cut -d= -f2 | cut -d/ -f1)
-GATEWAY=$(grep '^Gateway=' "$NETWORK_FILE" 2>/dev/null | head -1 | cut -d= -f2)
+EXPECTED_IP=
+GATEWAY=
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        Address=*)
+            if [ -z "$EXPECTED_IP" ]; then
+                EXPECTED_IP=${line#Address=}
+                EXPECTED_IP=${EXPECTED_IP%%/*}
+            fi
+            ;;
+        Gateway=*)
+            if [ -z "$GATEWAY" ]; then
+                GATEWAY=${line#Gateway=}
+            fi
+            ;;
+    esac
+    [ -n "$EXPECTED_IP" ] && [ -n "$GATEWAY" ] && break
+done < "$NETWORK_FILE"
 
 [ -z "$EXPECTED_IP" ] || [ -z "$GATEWAY" ] && exit 0
 
