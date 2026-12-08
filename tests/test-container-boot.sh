@@ -82,6 +82,33 @@ else
     echo "ok: tar's translations are stripped"
 fi
 
+# English message translations only, in the image and in what a template installs
+# later (#63); diffutils is not in the base and ships translations.
+# A find that fails prints a line, so it never reads as "no translations".
+non_english_mo() {
+    in_box find /usr/share/locale -name '*.mo' -not -path '/usr/share/locale/en*' \
+        || echo "find in /usr/share/locale failed"
+}
+if [ "$(in_box rpm --eval '%_install_langs')" = en_US ] && [ -z "$(non_english_mo)" ]; then
+    echo "ok: the image holds English translations only, and keeps to them"
+else
+    fail "the image holds other languages' translations or does not set %_install_langs en_US"
+fi
+if in_box rpm -q diffutils >/dev/null 2>&1; then
+    fail "diffutils is already in the image, so installing it proves nothing"
+fi
+in_box dnf -y -q --setopt=install_weak_deps=False install diffutils \
+    > "$WORK/dnf.log" 2>&1 || { cat "$WORK/dnf.log" >&2; exit 1; }
+# rpm -ql lists the files rpm skipped too, so this shows diffutils has others to skip.
+diffutils_mo=$(in_box rpm -ql diffutils | grep '^/usr/share/locale/.*\.mo$' || true)
+if ! grep -qv '^/usr/share/locale/en' <<< "$diffutils_mo"; then
+    fail "diffutils ships no other language's translations, so the next check proves nothing"
+elif [ -z "$(non_english_mo)" ]; then
+    echo "ok: a package installed later brings no other language's translations"
+else
+    fail "a package installed later brought other languages' translations"
+fi
+
 # A template that wants logind brings the bus and pam_systemd itself.
 in_box dnf -y -q --setopt=install_weak_deps=False install dbus-broker systemd-pam \
     > "$WORK/dnf.log" 2>&1 || { cat "$WORK/dnf.log" >&2; exit 1; }
