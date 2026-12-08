@@ -42,13 +42,15 @@ image built from scratch:
 - Core: `systemd`, `systemd-udevd`, `sudo`, `bash`, `coreutils`, `util-linux`, `passwd`, `dnf5`
 - Networking: `systemd-networkd`, `iproute`, `iputils`
 - Locale: `glibc-langpack-en`
-- Dev/agent basics: `git`, `curl`, `which`, `procps-ng`, `findutils`, `bash-completion`
+- Dev/agent basics: `git`, `curl`, `which`, `procps-ng`, `findutils`, `tar`, `bash-completion`
 
 The kernel (`kernel*`) is **excluded** from the container image — containers
 share the host kernel. Bloat that the base pulls in anyway
 (`glibc-all-langpacks`, `geolite2-city`, `geolite2-country`) is removed after
-install, and `/usr/share/doc`, `man`, `info`, `licenses`, and `groff` are
-stripped.
+install, and `/usr/share/doc`, `man`, `info`, `licenses`, `groff` and `tar`'s
+message translations are stripped. `tar` is there because isx pushes a
+directory into a build as one tar stream
+([Sanne/incus-spawn#3025](https://github.com/Sanne/incus-spawn/pull/3025)).
 
 **`agentuser` (UID 1000).** Created with passwordless sudo, added to the
 `systemd-journal` group (so it can read logs), given a `~/inbox` directory, and
