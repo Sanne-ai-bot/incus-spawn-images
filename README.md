@@ -52,6 +52,13 @@ message translations are stripped. `tar` is there because isx pushes a
 directory into a build as one tar stream
 ([Sanne/incus-spawn#3025](https://github.com/Sanne/incus-spawn/pull/3025)).
 
+**English translations only.** `/etc/rpm/macros.image-language-conf` sets
+`%_install_langs en_US`, as in Fedora's own container image, so the bootstrap
+and every later `dnf install` in a box install the English message translations
+of a package and skip the other languages. A box set to another language shows
+English messages; delete that file and reinstall a package to get its
+translations back.
+
 **`agentuser` (UID 1000).** Created with passwordless sudo, added to the
 `systemd-journal` group (so it can read logs), given a `~/inbox` directory, and
 a `.bashrc` that sets the terminal window title to `isx:<hostname>` and sources
