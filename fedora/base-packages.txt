@@ -16,5 +16,6 @@ curl
 which
 procps-ng
 findutils
+tar
 iproute
 iputils

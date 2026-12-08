@@ -69,6 +69,19 @@ else
     fail "systemd-logind is not skipped by its condition without a system bus"
 fi
 
+# isx pushes a directory into a build as one stream into the guest's tar, and
+# falls back to a file at a time without it (Sanne/incus-spawn#3025).
+if in_box tar --version >/dev/null 2>&1; then
+    echo "ok: tar runs"
+else
+    fail "tar does not run in the base image"
+fi
+if in_box bash -c 'compgen -G "/usr/share/locale/*/LC_MESSAGES/tar.mo"' >/dev/null 2>&1; then
+    fail "tar's message translations are not stripped (configure-base.sh)"
+else
+    echo "ok: tar's translations are stripped"
+fi
+
 # A template that wants logind brings the bus and pam_systemd itself.
 in_box dnf -y -q --setopt=install_weak_deps=False install dbus-broker systemd-pam \
     > "$WORK/dnf.log" 2>&1 || { cat "$WORK/dnf.log" >&2; exit 1; }

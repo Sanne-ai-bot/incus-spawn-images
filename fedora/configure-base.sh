@@ -161,6 +161,11 @@ chown agentuser:agentuser /home/agentuser/.bashrc
 echo "Stripping non-essential files..."
 find /usr/share/doc /usr/share/man /usr/share/info -type f -delete 2>/dev/null || true
 rm -rf /usr/share/licenses /usr/share/groff
+# tar's message translations are four fifths of what it adds, and an English
+# system never reads them. Only tar, the base set's newest package, is trimmed
+# this way; other packages keep theirs (Sanne/incus-spawn#3038). rpm still owns
+# these files, so a later dnf upgrade or reinstall of tar puts them back.
+rm -f /usr/share/locale/*/LC_MESSAGES/tar.mo
 
 echo "Cleaning caches..."
 dnf clean all 2>/dev/null || true
