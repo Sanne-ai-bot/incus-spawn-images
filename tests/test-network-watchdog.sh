@@ -28,9 +28,20 @@ ln -s "$(command -v tr)" "$WORK/bin/tr"
 # format. Like iproute2, `to` with a bare address matches only that address, and a link
 # name limits it to that link (so a watchdog asking for eth0 alone sees what it would on
 # a real guest). Bash only, since awk is not on the PATH either.
+# `ip -o link show` prints lo, then each link named in $WORK/ip-links, one per line.
 cat > "$WORK/bin/ip" << STUB
 #!/bin/bash
 brief= to= dev=
+if [ "\$2" = link ]; then
+    echo "1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT"
+    n=2
+    while read -r link; do
+        [ -n "\$link" ] || continue
+        echo "\$n: \$link@if12: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT"
+        n=\$((n + 1))
+    done < "$WORK/ip-links"
+    exit 0
+fi
 while [ \$# -gt 0 ]; do
     case "\$1" in
         -4|-o|addr|show) ;;
@@ -72,11 +83,14 @@ chmod +x "$WORK/bin/ip" "$WORK/bin/ping" "$WORK/bin/logger" "$WORK/bin/systemctl
 failures=0
 
 # check <name> <expected restarts: 0|1> <ip-addrs content> [network file content]
+# The guest's links besides lo are $LINKS, eth0 unless a check sets it.
+LINKS=eth0
 check() {
     local name="$1" want="$2" addrs="$3" network="${4-$'[Network]\nAddress=10.100.229.2/24\nGateway=10.100.229.1'}"
     rm -f "$WORK/log"
     : > "$WORK/restarts"
     printf '%s\n' "$addrs" > "$WORK/ip-addrs"
+    printf '%s\n' "$LINKS" > "$WORK/ip-links"
     printf '%s\n' "$network" > "$WORK/10-eth0.network"
     PATH="$WORK/bin" /bin/bash "$WORK/watchdog" 2> "$WORK/stderr" || true
     local got
@@ -105,6 +119,9 @@ else
     failures=$((failures + 1))
 fi
 check "no address at all" 1 ""
+# An airgapped branch of an instance keeps its source's static file and has no NIC.
+LINKS="" check "airgapped: no link but lo" 0 ""
+LINKS=enp5s0 check "VM: no address, a link besides lo" 1 ""
 check "address only a prefix of another" 1 "enp5s0 10.100.229.20/24"
 check "no static address configured" 0 "" $'[Network]\nDHCP=yes'
 check "multiple addresses: first Address= wins" 0 "eth0 10.100.229.2/24" $'[Network]\nAddress=10.100.229.2/24\nAddress=10.100.229.9/24\nGateway=10.100.229.1'

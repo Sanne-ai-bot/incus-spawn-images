@@ -69,7 +69,8 @@ bash-completion.
 (`isx-network-watchdog.timer`) monitors the expected IP/gateway every 30s and
 restarts `systemd-networkd` on mismatch (recovers from host sleep/wake). It looks
 for the address on any link, since a VM's NIC is `enp5s0`, not `eth0`, and uses
-only tools the container image ships (it has no `awk`).
+only tools the container image ships (it has no `awk`). A guest with no link
+but `lo` is left alone: an airgapped instance has no NIC to put the address on.
 `tests/test-network-watchdog.sh` runs it against stubbed `ip`/`ping` with
 nothing else on `PATH`.
 `nsswitch.conf` has the mDNS `resolve` entry stripped so `.local` names go to

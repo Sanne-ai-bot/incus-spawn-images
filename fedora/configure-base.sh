@@ -130,6 +130,20 @@ done < "$NETWORK_FILE"
 # `to <address>` matches that exact address. Only ip does the matching: the container
 # image has no awk, and an empty read would restart networkd on every run.
 if [ -z "$(ip -4 -o addr show to "$EXPECTED_IP" 2>/dev/null)" ]; then
+    # A guest with no link but lo has no NIC to put the address on: an airgapped branch
+    # of an instance, whose disk still holds its source's static file. Restarting
+    # networkd cannot help it. Asked only here, so a healthy guest runs no extra ip.
+    NIC=
+    while IFS= read -r line; do
+        name=${line#*: }
+        name=${name%%:*}
+        name=${name%%@*}
+        if [ -n "$name" ] && [ "$name" != lo ]; then
+            NIC=$name
+            break
+        fi
+    done <<< "$(ip -o link show 2>/dev/null)"
+    [ -n "$NIC" ] || exit 0
     CURRENT=$(ip -4 -br addr show scope global 2>/dev/null | tr -s ' \n' ' ')
     CURRENT=${CURRENT% }
     logger -t isx-watchdog "IP mismatch: expected=$EXPECTED_IP current=$CURRENT, restarting networkd"
